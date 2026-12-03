@@ -10,7 +10,14 @@ if ($method === 'GET' && $seg[0] === 'cert-requests' && !isset($seg[1])) {
     elseif ($me['role'] !== 'manager') err('Недопустимая роль', 403);
     if (!empty($_GET['status'])) { $sql .= ' AND r.status=?'; $p[] = $_GET['status']; }
     if (!empty($_GET['cert_center_id']) && $me['role'] === 'manager') { $sql .= ' AND r.cert_center_id=?'; $p[] = (int)$_GET['cert_center_id']; }
-    $sql .= ' ORDER BY r.created_at DESC';
+    $sql .= " ORDER BY
+    CASE
+        WHEN r.status IN ('certificate_issued', 'rejected', 'closed')
+        THEN 1
+        ELSE 0
+    END ASC,
+    r.updated_at DESC,
+    r.id DESC";
     $st = db()->prepare($sql); $st->execute($p); $rows = $st->fetchAll();
     foreach ($rows as &$row) {
         $row['number'] = document_number_label($row['document_number'] ?? null);
