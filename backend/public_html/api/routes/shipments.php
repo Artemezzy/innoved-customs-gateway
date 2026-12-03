@@ -12,7 +12,10 @@ if ($method === 'GET' && $seg[0] === 'shipments' && !isset($seg[1])) {
     if ($me['role'] === 'client') { $sql .= ' AND s.client_id=?'; $p[] = $me['client_id']; }
     if (!empty($_GET['status'])) { $sql .= ' AND s.status=?'; $p[] = $_GET['status']; }
     if (!empty($_GET['client_id']) && $me['role'] === 'manager') { $sql .= ' AND s.client_id=?'; $p[] = (int)$_GET['client_id']; }
-    $sql .= ' ORDER BY s.updated_at DESC';
+    $sql .= " ORDER BY
+    CASE WHEN s.status = 'closed' THEN 1 ELSE 0 END ASC,
+    s.updated_at DESC,
+    s.id DESC";
     $st = db()->prepare($sql); $st->execute($p);
     $rows = $st->fetchAll();
     foreach ($rows as &$row) {
