@@ -301,6 +301,20 @@ if ($method === 'POST' && $seg[0] === 'shipments' && isset($seg[1]) && ($seg[2] 
     $me = auth(true);
     $sid = (int)$seg[1];
     $shipment = shipment_guard($me, $sid);
+    $applicantOrg = trim((string)($shipment['applicant_org'] ?? ''));
+
+if ($applicantOrg === '') {
+    err(
+        'Нельзя создать заявку на сертификацию. '
+        . 'Сначала заполните название организации '
+        . 'в блоке «Заявитель (импортёр)» поставки '
+        . 'и сохраните изменения.',
+        422
+    );
+}
+
+// При формировании из поставки компания берётся из заявителя.
+$company = $applicantOrg;
     $b = body();
 
     if (empty($b['cert_center_id'])) err('cert_center_id обязателен');
@@ -320,7 +334,6 @@ if ($method === 'POST' && $seg[0] === 'shipments' && isset($seg[1]) && ($seg[2] 
 
     db()->beginTransaction();
     try {
-        $company = (string)($shipment['applicant_org'] ?? '');
         $stReq = db()->prepare(
             "INSERT INTO lk_cert_requests(cert_center_id,status,created_by,created_at,updated_at,updated_by_role,manager_seen_at,center_seen_at,applicant_org,applicant_address,applicant_head,applicant_position,applicant_email,manufacturer_org,manufacturer_address,manufacturer_country)
              VALUES (?, 'open', ?, NOW(), NOW(), 'manager', NOW(), NULL, ?, ?, ?, ?, ?, ?, ?, ?)"

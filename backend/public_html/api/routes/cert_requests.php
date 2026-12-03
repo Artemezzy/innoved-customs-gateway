@@ -48,7 +48,23 @@ if ($method === 'POST' && $seg[0] === 'cert-requests' && !isset($seg[1])) {
     $me = auth(true); $b = body();
     if (empty($b['cert_center_id'])) err('cert_center_id обязателен');
     $certCenterId = (int)$b['cert_center_id'];
-    $company = trim((string)($b['company'] ?? ''));
+    $company = cert_request_text($b['company'] ?? '', 'Компания');
+    $applicantOrg = cert_request_text(
+    $b['applicant_org'] ?? '',
+    'Заявитель (импортёр)'
+        );
+
+    if ($company === '') {
+    err('Заполните поле «Компания»', 422);
+        }
+
+    if ($applicantOrg === '') {
+    err(
+        'Заполните название организации '
+        . 'в блоке «Заявитель (импортёр)»',
+        422
+             );
+        }
     $cc = db()->prepare('SELECT id FROM lk_cert_centers WHERE id=? AND is_active=1 LIMIT 1'); $cc->execute([$certCenterId]);
     if (!$cc->fetch()) err('Сертификационный центр не найден', 404);
     db()->beginTransaction();
@@ -56,6 +72,9 @@ if ($method === 'POST' && $seg[0] === 'cert-requests' && !isset($seg[1])) {
         $st = db()->prepare("INSERT INTO lk_cert_requests(cert_center_id,status,created_by,created_at,updated_at,updated_by_role,manager_seen_at,center_seen_at,applicant_org,applicant_address,applicant_head,applicant_position,applicant_email,manufacturer_org,manufacturer_address,manufacturer_country) VALUES (?, 'open', ?, NOW(), NOW(), 'manager', NOW(), NULL, '', '', '', '', '', '', '', '')");
         $st->execute([$certCenterId, (int)$me['sub']]);
         $rid = (int)db()->lastInsertId();
+        db()->prepare(
+         'UPDATE lk_cert_requests SET applicant_org=? WHERE id=?'
+            )->execute([$applicantOrg, $rid]);
         $stItem = db()->prepare("INSERT INTO lk_cert_request_items(request_id,position_no,is_checked,company,product,tn_ved,tech_description,model_article,trademark,contract_invoice,quantity,tr_ts,cert_form,cert_scheme,cost,production_deadline,samples_required,samples_city,comment,created_at,updated_at) VALUES (?, 1, 0, ?, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', NOW(), NOW())");
         $stItem->execute([$rid, $company]);
         db()->commit();
@@ -78,28 +97,96 @@ if ($method === 'GET' && $seg[0] === 'cert-requests' && isset($seg[1]) && !isset
     $r['has_unread'] = false;
     $r['has_unread_messages'] = false;
     $r['has_unread_changes'] = false;
+    $r['company'] = cert_request_company($rid);
     out(['request' => $r, 'items' => $items, 'files' => []]);
 }
 
 if ($method === 'PUT' && $seg[0] === 'cert-requests' && isset($seg[1]) && !isset($seg[2])) {
     $me = auth();
     $rid = (int)$seg[1];
-    cert_request_guard($me, $rid);
+    $request = cert_request_guard($me, $rid);
     $b = body();
 
     $requestInfoFields = ['applicant_org','applicant_address','applicant_head','applicant_position','applicant_email','manufacturer_org','manufacturer_address','manufacturer_country'];
-    $requestInfoSet = []; $requestInfoVals = [];
-    foreach ($requestInfoFields as $f) {
-        if (array_key_exists($f, $b)) { $requestInfoSet[] = "$f=?"; $requestInfoVals[] = (string)$b[$f]; }
+    $requestInfoFields = [
+    'applicant_org',
+    'applicant_address',
+    'applicant_head',
+    'applicant_position',
+    'applicant_email',
+    'manufacturer_org',
+    'manufacturer_address',
+    'manufacturer_country',
+];
+
+$requestInfoSet = [];
+$requestInfoVals = [];
+
+foreach ($requestInfoFields as $f) {
+    if (array_key_exists($f, $b)) {
+        $requestInfoSet[] = "$f=?";
+        $requestInfoVals[] = cert_request_text($b[$f], $f);
     }
-    if ($requestInfoSet) {
-        if ($me['role'] !== 'manager') err('Только менеджер может редактировать данные заявителя и изготовителя', 403);
-        $requestInfoVals[] = $me['role'];
-        $requestInfoVals[] = $rid;
-        db()->prepare('UPDATE lk_cert_requests SET ' . implode(',', $requestInfoSet) . ', updated_at=NOW(), updated_by_role=? WHERE id=?')->execute($requestInfoVals);
-        queue_notification('cert_request', $rid, 'cert_center', 'Обновлены данные заявителя/изготовителя');
-        out(['ok' => true]);
+}
+
+$hasCompany = array_key_exists('company', $b);
+
+if ($requestInfoSet || $hasCompany) {
+    if ($me['role'] !== 'manager') {
+        err(
+            'Только менеджер может редактировать '
+            . 'компанию и общие реквизиты заявки',
+            403
+        );
     }
+
+    $company = $hasCompany
+        ? cert_request_text($b['company'], 'Компания')
+        : null;
+
+    // Проверяем итоговые значения до любых изменений.
+    cert_request_require_identity_for_edit($request, $b);
+
+    db()->beginTransaction();
+
+    try {
+        $set = $requestInfoSet;
+        $vals = $requestInfoVals;
+
+        $set[] = 'updated_at=NOW()';
+        $set[] = 'updated_by_role=?';
+        $vals[] = $me['role'];
+        $vals[] = $rid;
+
+        db()->prepare(
+            'UPDATE lk_cert_requests SET '
+            . implode(',', $set)
+            . ' WHERE id=?'
+        )->execute($vals);
+
+        if ($hasCompany) {
+            db()->prepare(
+                'UPDATE lk_cert_request_items
+                 SET company=?, updated_at=NOW()
+                 WHERE request_id=?'
+            )->execute([$company, $rid]);
+        }
+
+        db()->commit();
+    } catch (\Throwable $e) {
+        db()->rollBack();
+        err('Не удалось сохранить реквизиты заявки', 500);
+    }
+
+    queue_notification(
+        'cert_request',
+        $rid,
+        'cert_center',
+        'Обновлены компания или реквизиты заявки'
+    );
+
+    out(['ok' => true]);
+}
     $validStatuses = ['open','estimation','documents_pending','layout_approved','payment','certificate_issued','rejected','closed'];
     if (!in_array($b['status'] ?? '', $validStatuses, true)) err('Недопустимый статус');
     $seenCol = $me['role'] === 'manager' ? 'manager_seen_at' : 'center_seen_at';
@@ -254,7 +341,15 @@ if (
 }
 
 if ($method === 'POST' && $seg[0] === 'cert-requests' && isset($seg[1]) && ($seg[2] ?? '') === 'items' && !isset($seg[3])) {
-    $me = auth(); $rid = (int)$seg[1]; cert_request_guard($me, $rid); $b = body();
+    $me = auth();
+    $rid = (int)$seg[1];
+    $request = cert_request_guard($me, $rid);
+    $b = body();
+
+    cert_request_require_identity_for_edit($request);
+
+    // Новая позиция наследует общую компанию заявки.
+    $b['company'] = cert_request_company($rid);
     $st = db()->prepare('SELECT COALESCE(MAX(position_no),0)+1 FROM lk_cert_request_items WHERE request_id=?'); $st->execute([$rid]); $nextPos = (int)$st->fetchColumn();
     $allowed = ['company','product','tech_description','model_article','trademark','tn_ved','contract_invoice','quantity','tr_ts','cert_form','cert_scheme','cost','production_deadline','samples_required','samples_city','comment'];
     $cols = ['request_id','position_no','is_checked']; $vals = [$rid, $nextPos, 0]; $marks = ['?','?','?'];
@@ -269,7 +364,12 @@ if ($method === 'POST' && $seg[0] === 'cert-requests' && isset($seg[1]) && ($seg
 }
 
 if ($method === 'PUT' && $seg[0] === 'cert-requests' && isset($seg[1]) && ($seg[2] ?? '') === 'items' && isset($seg[3])) {
-    $me = auth(); $rid = (int)$seg[1]; $iid = (int)$seg[3]; cert_request_guard($me, $rid);
+    $me = auth();
+    $rid = (int)$seg[1];
+    $iid = (int)$seg[3];
+    $request = cert_request_guard($me, $rid);
+    
+    cert_request_require_identity_for_edit($request);
     $chk = db()->prepare('SELECT id FROM lk_cert_request_items WHERE id=? AND request_id=?'); $chk->execute([$iid, $rid]);
     if (!$chk->fetch()) err('Позиция не найдена', 404);
     $b = body();
@@ -286,7 +386,12 @@ if ($method === 'PUT' && $seg[0] === 'cert-requests' && isset($seg[1]) && ($seg[
 }
 
 if ($method === 'DELETE' && $seg[0] === 'cert-requests' && isset($seg[1]) && ($seg[2] ?? '') === 'items' && isset($seg[3])) {
-    $me = auth(); $rid = (int)$seg[1]; $iid = (int)$seg[3]; cert_request_guard($me, $rid);
+    $me = auth();
+    $rid = (int)$seg[1];
+    $iid = (int)$seg[3];
+    $request = cert_request_guard($me, $rid);
+    
+    cert_request_require_identity_for_edit($request);
     $cnt = (int) db()->query("SELECT COUNT(*) FROM lk_cert_request_items WHERE request_id=$rid")->fetchColumn();
     if ($cnt <= 1) err('В заявке должна остаться хотя бы одна позиция товара');
     db()->prepare('DELETE FROM lk_cert_request_items WHERE id=? AND request_id=?')->execute([$iid, $rid]);

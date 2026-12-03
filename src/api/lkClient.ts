@@ -434,7 +434,11 @@ export const lkApi = {
     return request<import('@/types/lk').CertRequest[]>('GET', `/cert-requests${q ? `?${q}` : ''}`);
   },
 
-  createCertRequest: (data: { company: string; cert_center_id: number }) =>
+  createCertRequest: (data: {
+  company: string;
+  applicant_org: string;
+  cert_center_id: number;
+  }) =>
     USE_MOCK ? mock.mockCreateCertRequest(data) : request<{ id: number }>('POST', '/cert-requests', data),
 
   certRequest: (id: number) =>
@@ -459,6 +463,7 @@ export const lkApi = {
     data: Partial<
       Pick<
         import('@/types/lk').CertRequest,
+        | 'company'
         | 'applicant_org'
         | 'applicant_address'
         | 'applicant_head'

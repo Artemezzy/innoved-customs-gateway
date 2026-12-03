@@ -452,3 +452,74 @@ function generate_cert_doc(array $request, array $item): string {
 
     return $outputPath;
 }
+
+/**
+ * Общее значение компании заявки.
+ * Соответствует текущему правилу списка: компания первой позиции.
+ */
+function cert_request_company(int $requestId): string {
+    $st = db()->prepare(
+        'SELECT company
+         FROM lk_cert_request_items
+         WHERE request_id=?
+         ORDER BY position_no ASC, id ASC
+         LIMIT 1'
+    );
+    $st->execute([$requestId]);
+
+    $value = $st->fetchColumn();
+
+    return $value === false ? '' : trim((string)$value);
+}
+
+/**
+ * Проверяет текстовое поле и убирает пробелы по краям.
+ */
+function cert_request_text(mixed $value, string $label): string {
+    if (!is_string($value)) {
+        err('Некорректное поле: ' . $label, 422);
+    }
+
+    return trim($value);
+}
+
+/**
+ * Проверка следующего редактирования неполной заявки.
+ *
+ * Если оба поля уже заполнены — очистку не запрещаем.
+ * Если хотя бы одно пустое — после текущего сохранения
+ * оба должны оказаться заполнены.
+ *
+ * $changes применяется только к сохранению общих реквизитов.
+ */
+function cert_request_require_identity_for_edit(
+    array $request,
+    array $changes = []
+): void {
+    $currentCompany = cert_request_company((int)$request['id']);
+    $currentApplicant = trim((string)($request['applicant_org'] ?? ''));
+
+    if ($currentCompany !== '' && $currentApplicant !== '') {
+        return;
+    }
+
+    $nextCompany = array_key_exists('company', $changes)
+        ? cert_request_text($changes['company'], 'Компания')
+        : $currentCompany;
+
+    $nextApplicant = array_key_exists('applicant_org', $changes)
+        ? cert_request_text(
+            $changes['applicant_org'],
+            'Заявитель (импортёр)'
+        )
+        : $currentApplicant;
+
+    if ($nextCompany === '' || $nextApplicant === '') {
+        err(
+            'Перед редактированием заполните «Компания» и название '
+            . 'организации в блоке «Заявитель (импортёр)». '
+            . 'Сохраните их кнопкой общего блока.',
+            422
+        );
+    }
+}

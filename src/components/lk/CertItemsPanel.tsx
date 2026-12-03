@@ -111,6 +111,17 @@ export function CertItemsPanel({ requestId, request, items, canEditHeader = fals
   const { language } = useLKLanguage();
   const { user } = useAuth();
   const isManager = user?.role === 'manager';
+    const [identity, setIdentity] = useState({
+    company: request.company || '',
+    applicant_org: request.applicant_org || '',
+  });
+
+  useEffect(() => {
+    setIdentity({
+      company: request.company || '',
+      applicant_org: request.applicant_org || '',
+    });
+  }, [request.company, request.applicant_org]);
   const [requestValues, setRequestValues] = useState({
     applicant_org: request.applicant_org || '',
     applicant_address: request.applicant_address || '',
@@ -177,6 +188,32 @@ export function CertItemsPanel({ requestId, request, items, canEditHeader = fals
     onError: (e: any) => toast.error(e?.message || 'Не удалось сохранить данные заявки'),
   });
 
+    const saveIdentity = () => {
+    if (!canEditHeader) return;
+
+    const currentlyIncomplete =
+      !(request.company || '').trim() ||
+      !(request.applicant_org || '').trim();
+
+    const company = identity.company.trim();
+    const applicantOrg = identity.applicant_org.trim();
+
+    if (currentlyIncomplete && !company) {
+      toast.error(lkT('error_cert_company_required', language));
+      return;
+    }
+
+    if (currentlyIncomplete && !applicantOrg) {
+      toast.error(lkT('error_cert_applicant_required', language));
+      return;
+    }
+
+    updateRequestInfo.mutate({
+      company,
+      applicant_org: applicantOrg,
+    });
+  };
+
   const addItem = useMutation({
     mutationFn: () => lkApi.addCertRequestItem(requestId),
     onSuccess: () => {
@@ -231,6 +268,63 @@ export function CertItemsPanel({ requestId, request, items, canEditHeader = fals
 
   return (
     <div className="space-y-6">
+    <Card className="p-4 space-y-3">
+        <h3 className="font-semibold">
+          {lkT('cert_identity_title', language)}
+        </h3>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label htmlFor={`cert-company-${requestId}`}>
+              {lkT('field_cert_company', language)}
+            </Label>
+            <Input
+              id={`cert-company-${requestId}`}
+              value={identity.company}
+              onChange={(e) =>
+                setIdentity((prev) => ({
+                  ...prev,
+                  company: e.target.value,
+                }))
+              }
+              disabled={!canEditHeader || updateRequestInfo.isPending}
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor={`cert-applicant-${requestId}`}>
+              {lkT('field_cert_applicant_name', language)}
+            </Label>
+            <Input
+              id={`cert-applicant-${requestId}`}
+              value={identity.applicant_org}
+              onChange={(e) =>
+                setIdentity((prev) => ({
+                  ...prev,
+                  applicant_org: e.target.value,
+                }))
+              }
+              disabled={!canEditHeader || updateRequestInfo.isPending}
+            />
+          </div>
+        </div>
+
+        {canEditHeader && (
+          <>
+            <p className="text-xs text-muted-foreground">
+              {lkT('cert_identity_hint', language)}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              onClick={saveIdentity}
+              disabled={updateRequestInfo.isPending}
+            >
+              {lkT('btn_save_block', language)}
+            </Button>
+          </>
+        )}
+      </Card>
       <Card className="p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold">{lkT('section_applicant', language)}</h3>

@@ -21,12 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-
-const schema = z.object({
-  company: z.string().min(2, 'Укажите компанию'),
-  cert_center_id: z.coerce.number().min(1, 'Выберите центр'),
-});
-type FormData = z.infer<typeof schema>;
+import { useLKLanguage } from '@/contexts/LKLanguageContext';
+import { lkT } from '@/lib/lkTranslations';
 
 interface Props {
   open: boolean;
@@ -34,10 +30,29 @@ interface Props {
 }
 
 export function CreateCertRequestModal({ open, onOpenChange }: Props) {
+  const { language } = useLKLanguage();
+
+  const schema = z.object({
+    company: z
+      .string()
+      .trim()
+      .min(1, lkT('error_cert_company_required', language)),
+    applicant_org: z
+      .string()
+      .trim()
+      .min(1, lkT('error_cert_applicant_required', language)),
+    cert_center_id: z.coerce.number().min(1, 'Выберите центр'),
+  });
+
+  type FormData = z.infer<typeof schema>;
   const qc = useQueryClient();
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { company: '', cert_center_id: 0 },
+    defaultValues: {
+    company: '',
+    applicant_org: '',
+    cert_center_id: 0,
+},
   });
 
   const { data: centers } = useQuery({
@@ -47,13 +62,21 @@ export function CreateCertRequestModal({ open, onOpenChange }: Props) {
   });
 
   const create = useMutation({
-    mutationFn: (d: FormData) =>
-      lkApi.createCertRequest({ company: d.company, cert_center_id: Number(d.cert_center_id) }),
+        mutationFn: (d: FormData) =>
+      lkApi.createCertRequest({
+        company: d.company,
+        applicant_org: d.applicant_org,
+        cert_center_id: Number(d.cert_center_id),
+      }),
     onSuccess: (res) => {
       toast.success(`Заявка создана${res?.id ? ` (#${res.id})` : ''}`);
       qc.invalidateQueries({ queryKey: ['lk', 'cert-requests'] });
       onOpenChange(false);
-      form.reset({ company: '', cert_center_id: 0 });
+      form.reset({
+       company: '',
+       applicant_org: '',
+       cert_center_id: 0,
+  });
     },
     onError: (e: any) => toast.error(e.message || 'Ошибка'),
   });
@@ -71,6 +94,20 @@ export function CreateCertRequestModal({ open, onOpenChange }: Props) {
             {form.formState.errors.company && (
               <p className="text-xs text-destructive mt-1">
                 {form.formState.errors.company.message}
+              </p>
+            )}
+          </div>
+          <div>
+            <Label htmlFor="cert-applicant-org">
+              {lkT('field_cert_applicant_name', language)}
+            </Label>
+            <Input
+              id="cert-applicant-org"
+              {...form.register('applicant_org')}
+            />
+            {form.formState.errors.applicant_org && (
+              <p className="text-xs text-destructive mt-1">
+                {form.formState.errors.applicant_org.message}
               </p>
             )}
           </div>

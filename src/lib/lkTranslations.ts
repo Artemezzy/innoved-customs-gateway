@@ -92,6 +92,37 @@ export const lkDict = {
   cert_status_rejected: { ru: 'Заявка отклонена', en: 'Request rejected', zh: '申请已拒绝' },
   cert_status_closed: { ru: 'Закрыто', en: 'Closed', zh: '已关闭' },
 
+    field_cert_company: {
+    ru: 'Компания',
+    en: 'Company',
+    zh: '公司',
+  },
+  field_cert_applicant_name: {
+    ru: 'Название организации — заявитель (импортёр)',
+    en: 'Applicant (importer) organization name',
+    zh: '申请人（进口商）组织名称',
+  },
+  error_cert_company_required: {
+    ru: 'Заполните поле «Компания»',
+    en: 'Enter the company name',
+    zh: '请填写公司名称',
+  },
+  error_cert_applicant_required: {
+    ru: 'Заполните название организации заявителя',
+    en: 'Enter the applicant organization name',
+    zh: '请填写申请人组织名称',
+  },
+  cert_identity_title: {
+    ru: 'Компания и заявитель',
+    en: 'Company and applicant',
+    zh: '公司和申请人',
+  },
+  cert_identity_hint: {
+    ru: 'Если одно из полей пустое, заполните оба и сохраните этим блоком перед редактированием реквизитов или товаров.',
+    en: 'If either field is empty, fill in both and save this block before editing details or products.',
+    zh: '如果任一字段为空，请填写两个字段并保存此部分，然后再编辑资料或商品。',
+  },
+  
   // === ShipmentItemsPanel / CertItemsPanel (общие блоки) ===
   section_applicant: { ru: 'Заявитель (импортёр)', en: 'Applicant (Importer)', zh: '申请人（进口商）' },
   section_manufacturer: { ru: 'Изготовитель', en: 'Manufacturer', zh: '制造商' },
