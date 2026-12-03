@@ -42,14 +42,7 @@ export interface Client {
   created_at: string;
 }
 
-export type ShipmentStatus =
-  | 'new'
-  | 'documents_requested'
-  | 'documents_received'
-  | 'declaration_filed'
-  | 'customs_inspection'
-  | 'released'
-  | 'on_hold';
+export type ShipmentStatus = 'new' | 'in_progress' | 'closed';
 
 export interface Shipment {
   id: number;
@@ -120,22 +113,14 @@ export interface ShipmentItemUsage {
 
 export const STATUS_LABELS: Record<ShipmentStatus, string> = {
   new: 'Новая',
-  documents_requested: 'Запрос документов',
-  documents_received: 'Документы получены',
-  declaration_filed: 'Декларация подана',
-  customs_inspection: 'Таможенный контроль',
-  released: 'Выпущен',
-  on_hold: 'Задержан',
+  in_progress: 'В работе',
+  closed: 'Закрыто',
 };
 
 export const STATUS_COLORS: Record<ShipmentStatus, string> = {
   new: 'bg-gray-100 text-gray-700',
-  documents_requested: 'bg-yellow-100 text-yellow-800',
-  documents_received: 'bg-blue-100 text-blue-800',
-  declaration_filed: 'bg-indigo-100 text-indigo-800',
-  customs_inspection: 'bg-orange-100 text-orange-800',
-  released: 'bg-green-100 text-green-800',
-  on_hold: 'bg-red-100 text-red-800',
+  in_progress: 'bg-blue-100 text-blue-800',
+  closed: 'bg-green-100 text-green-800',
 };
 
 export interface LKDocument {

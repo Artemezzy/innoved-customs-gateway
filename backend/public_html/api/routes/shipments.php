@@ -395,25 +395,42 @@ if ($method === 'DELETE' && $seg[0] === 'shipments' && isset($seg[1]) && ($seg[2
 }
 
 // PUT /api/shipments/:id
-if ($method === 'PUT' && $seg[0] === 'shipments' && isset($seg[1]) && !isset($seg[2])) {
+if (
+    $method === 'PUT'
+    && $seg[0] === 'shipments'
+    && isset($seg[1])
+    && !isset($seg[2])
+) {
     $me = auth(true);
-    $b = body();
     $sid = (int)$seg[1];
-    $valid = ['new','documents_requested','documents_received','declaration_filed','customs_inspection','released','on_hold'];
-    if (!in_array($b['status'] ?? '', $valid)) err('Недопустимый статус');
-    db()->prepare('UPDATE lk_shipments SET status=?, updated_at=NOW() WHERE id=?')
-        ->execute([$b['status'], $sid]);
+
+    // Проверяем существование поставки и права доступа.
+    shipment_guard($me, $sid);
+
+    $b = body();
+    $status = $b['status'] ?? null;
+
     $statusLabels = [
         'new' => 'Новая',
-        'documents_requested' => 'Запрос документов',
-        'documents_received' => 'Документы получены',
-        'declaration_filed' => 'Декларация подана',
-        'customs_inspection' => 'Таможенный контроль',
-        'released' => 'Выпущен',
-        'on_hold' => 'Задержан',
+        'in_progress' => 'В работе',
+        'closed' => 'Закрыто',
     ];
-    $recipientRole = $me['role'] === 'manager' ? 'client' : 'manager';
-    queue_notification('shipment', $sid, $recipientRole, 'Статус поставки: ' . ($statusLabels[$b['status']] ?? $b['status']));
+
+    if (!is_string($status) || !array_key_exists($status, $statusLabels)) {
+        err('Недопустимый статус', 422);
+    }
+
+    db()->prepare(
+        'UPDATE lk_shipments SET status=?, updated_at=NOW() WHERE id=?'
+    )->execute([$status, $sid]);
+
+    queue_notification(
+        'shipment',
+        $sid,
+        'client',
+        'Статус поставки: ' . $statusLabels[$status]
+    );
+
     out(['ok' => true]);
 }
 

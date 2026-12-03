@@ -68,13 +68,21 @@ export const lkDict = {
   dialog_delete_shipment_desc: { ru: 'Действие необратимо. Все документы и сообщения поставки будут удалены.', en: 'This action cannot be undone. All documents and messages for this shipment will be deleted.', zh: '此操作不可撤销。该货运的所有文件和消息都将被删除。' },
 
   // Статусы поставки
-  status_new: { ru: 'Новая', en: 'New', zh: '新建' },
-  status_documents_requested: { ru: 'Запрос документов', en: 'Documents requested', zh: '请求文件' },
-  status_documents_received: { ru: 'Документы получены', en: 'Documents received', zh: '已收到文件' },
-  status_declaration_filed: { ru: 'Декларация подана', en: 'Declaration filed', zh: '已提交报关单' },
-  status_customs_inspection: { ru: 'Таможенный контроль', en: 'Customs inspection', zh: '海关检查' },
-  status_released: { ru: 'Выпущен', en: 'Released', zh: '已放行' },
-  status_on_hold: { ru: 'Задержан', en: 'On hold', zh: '暂缓' },
+  status_new: {
+    ru: 'Новая',
+    en: 'New',
+    zh: '新建',
+  },
+  status_in_progress: {
+    ru: 'В работе',
+    en: 'In progress',
+    zh: '处理中',
+  },
+  status_closed: {
+    ru: 'Закрыто',
+    en: 'Closed',
+    zh: '已关闭',
+  },
   cert_status_open: { ru: 'Открыто', en: 'Open', zh: '已开启' },
   cert_status_estimation: { ru: 'Просчёт', en: 'Estimation', zh: '核算中' },
   cert_status_documents_pending: { ru: 'Предоставление документов', en: 'Documents pending', zh: '待提交文件' },

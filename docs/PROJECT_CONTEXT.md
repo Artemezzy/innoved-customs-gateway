@@ -104,13 +104,30 @@ status, created_at, updated_at
 
 ```text
 new
-documents_requested
-documents_received
-declaration_filed
-customs_inspection
-released
-on_hold
+in_progress
+closed
 ```
+
+### Упрощение статусов поставок
+
+Поставки используют три статуса:
+
+- `new` — «Новая»;
+- `in_progress` — «В работе»;
+- `closed` — «Закрыто».
+
+Статус меняет только менеджер. Новая поставка создаётся со статусом `new`.
+
+При переносе старых данных:
+
+- `new` сохраняется;
+- `documents_requested`, `documents_received`, `declaration_filed`,
+  `customs_inspection` переводятся в `in_progress`;
+- `released` и `on_hold` переводятся в `closed`.
+
+Активными считаются поставки со статусами `new` и `in_progress`.
+
+Статусы сертификационных заявок и подтверждённых позиций не изменяются.
 
 > Ранее в этом документе статус ошибочно был указан как `notifications_requested`. Актуальное значение — `documents_requested`.
 
@@ -554,8 +571,7 @@ lk_shipments (
   id, document_number, client_id, title,
   applicant_org, applicant_address, applicant_head, applicant_position, applicant_email,
   manufacturer_org, manufacturer_address, manufacturer_country,
-  status ENUM('new','documents_requested','documents_received','declaration_filed',
-              'customs_inspection','released','on_hold'),
+  status ENUM('new','in_progress','closed'),
   created_at, updated_at
 )
 

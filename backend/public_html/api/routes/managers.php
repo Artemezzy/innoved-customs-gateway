@@ -6,7 +6,9 @@ if ($method === 'GET' && $seg[0] === 'managers' && ($seg[1] ?? '') === 'stats') 
     auth(true);
     out([
         'clients_count' => (int) db()->query('SELECT COUNT(*) FROM lk_clients WHERE is_active=1')->fetchColumn(),
-        'shipments_active' => (int) db()->query("SELECT COUNT(*) FROM lk_shipments WHERE status NOT IN('released','on_hold')")->fetchColumn(),
+        'shipments_active' => (int) db()->query(
+    "SELECT COUNT(*) FROM lk_shipments WHERE status IN ('new','in_progress')"
+)->fetchColumn(),
         'messages_unread' => (int) db()->query("SELECT COUNT(*) FROM lk_messages WHERE is_read=0 AND role='client'")->fetchColumn(),
     ]);
 }
